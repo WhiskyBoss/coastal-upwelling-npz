@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沿岸湧升與 NPZ 生態 Coastal Upwelling NPZ</title>
+<style>
+:root{--bg:#06231f;--panel:#0b352e;--panel2:#0e4238;--ink:#e6f4ef;--muted:#9fc6ba;
+--accent:#2fd4a7;--accent2:#ffd166;--accent3:#ff8fa3;--line:#1c5a4d}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;
+background:linear-gradient(180deg,#041a17,var(--bg) 240px);color:var(--ink);line-height:1.55}
+.wrap{max-width:1060px;margin:0 auto;padding:16px 14px 40px}
+header{padding:22px 4px 8px}
+h1{margin:0 0 4px;font-size:clamp(24px,5vw,38px);letter-spacing:.02em}
+h1 .en{display:block;font-size:clamp(13px,2.6vw,17px);color:var(--accent);font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.sub{color:var(--muted);max-width:76ch;margin:8px 0 0}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px;
+font-size:12px;color:var(--accent2);margin:2px 4px 2px 0;background:rgba(255,209,102,.07)}
+.grid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:16px}
+@media(min-width:860px){.grid{grid-template-columns:340px 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{margin:0 0 10px;font-size:17px}
+.card h3{margin:14px 0 6px;font-size:14px;color:var(--accent)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;
+padding:7px 14px;font-size:14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--accent);outline:none}
+button.active{background:var(--accent);color:#04231c;font-weight:700}
+.ctl{margin:12px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.ctl label output{color:var(--accent2);font-variant-numeric:tabular-nums;font-weight:600}
+.ctl small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+select{width:100%;padding:8px;border-radius:8px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .u{font-size:12px;color:var(--muted)}
+canvas{width:100%;height:auto;display:block;background:#052019;border:1px solid var(--line);border-radius:10px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:8px 2px 0}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.eq{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;background:#052019;
+border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre;line-height:1.7}
+.note{color:var(--muted);font-size:13.5px}
+footer{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>沿岸湧升與 NPZ 生態<span class="en">Coastal Upwelling &amp; NPZ Ecosystem</span></h1>
+<p class="sub">順岸風透過 Ekman 輸送把表層水推離海岸，深層富含營養鹽的水被抽升補償（湧升），
+餵養浮游植物（P），再被浮游動物（Z）攝食。本頁把 Ekman 離岸輸送與營養鹽–浮游植物–浮游動物
+（N–P–Z）常微分方程耦合，即時積分一整年的藻華時序。</p>
+<div>
+<span class="tag">教學模型</span><span class="tag">參數為示意值</span><span class="tag">0 維箱模式（示意）</span>
+</div>
+</header>
+
+<div class="grid">
+<section class="card" aria-label="控制面板">
+<h2>情境與參數</h2>
+<div class="presets" id="presets">
+<button type="button" data-preset="california" class="active">加州型強湧升</button>
+<button type="button" data-preset="peru">秘魯型（南半球）</button>
+<button type="button" data-preset="weak">弱風</button>
+<button type="button" data-preset="downwelling">下沉（向岸風）</button>
+</div>
+
+<div class="ctl"><label>順岸風速 U<sub>y</sub>（正 = 向北）<output id="o-wind"></output></label>
+<input type="range" id="wind" min="-15" max="15" step="0.5" value="-8">
+<small>北半球向赤道風（負值）使 Ekman 輸送離岸；南半球則相反。假設海岸在東側、海洋在西側（示意幾何）。</small></div>
+
+<div class="ctl"><label>緯度<output id="o-lat"></output></label>
+<input type="range" id="lat" min="-60" max="60" step="1" value="35">
+<small>決定科氏參數 f = 2Ω sinφ。|φ| &lt; 3° 時以 3° 計算，避免 f → 0 發散（示意處理）。</small></div>
+
+<div class="ctl"><label>湧升帶寬度 L<output id="o-width"></output></label>
+<input type="range" id="width" min="10" max="100" step="5" value="30">
+<small>離岸輸送 M 分散在此寬度內上升：w = M / L。</small></div>
+
+<div class="ctl"><label>混合層深度 H<output id="o-H"></output></label>
+<input type="range" id="H" min="15" max="80" step="5" value="30"></div>
+
+<div class="ctl"><label>深層營養鹽 N<sub>deep</sub><output id="o-Ndeep"></output></label>
+<input type="range" id="Ndeep" min="5" max="35" step="1" value="20"></div>
+
+<div class="ctl"><label>浮游植物最大生長率 μ<sub>max</sub><output id="o-mumax"></output></label>
+<input type="range" id="mumax" min="0.2" max="1.6" step="0.05" value="0.85"></div>
+
+<div class="ctl"><label>攝食率上限 g<sub>max</sub><output id="o-gmax"></output></label>
+<input type="range" id="gmax" min="0.1" max="1.6" step="0.05" value="0.8"></div>
+
+<div class="ctl"><label>夏季光照峰值 I<sub>peak</sub>（示意單位）<output id="o-Ipeak"></output></label>
+<input type="range" id="Ipeak" min="40" max="350" step="10" value="220">
+<small>光照隨季節與半球變化：I(t) = I<sub>peak</sub>·max(0.08, 0.65 + 0.35cos(·))，夏至附近最強。</small></div>
+
+<div class="ctl"><label>攝食功能反應</label>
+<select id="holling">
+<option value="2" selected>Holling 第二型（飽和）g = g<sub>max</sub>·P/(P+K<sub>P</sub>)·Z</option>
+<option value="3">Holling 第三型（S 形、低密度庇護）g = g<sub>max</sub>·P²/(P²+K<sub>P</sub>²)·Z</option>
+</select></div>
+<p class="note">其餘參數（半飽和常數、死亡率、沉降、再礦化比例等）為文獻量級的示意值，見下方方程說明。</p>
+</section>
+
+<div>
+<section class="card" aria-label="關鍵量">
+<h2>Ekman 輸送與湧升</h2>
+<div class="stats">
+<div class="stat"><div class="k">科氏參數 f</div><div class="v" id="s-f">–</div><div class="u">×10⁻⁵ s⁻¹</div></div>
+<div class="stat"><div class="k">風應力 τ<sub>y</sub></div><div class="v" id="s-tau">–</div><div class="u">N m⁻²</div></div>
+<div class="stat"><div class="k">離岸 Ekman 輸送 M</div><div class="v" id="s-M">–</div><div class="u">m² s⁻¹（正 = 離岸）</div></div>
+<div class="stat"><div class="k">湧升速度 w</div><div class="v" id="s-w">–</div><div class="u">m day⁻¹（正 = 上升）</div></div>
+<div class="stat"><div class="k">藻華峰值 P</div><div class="v" id="s-peak">–</div><div class="u" id="s-peakday">mmol N m⁻³</div></div>
+<div class="stat"><div class="k">年平均 P</div><div class="v" id="s-meanP">–</div><div class="u">mmol N m⁻³</div></div>
+<div class="stat"><div class="k">年沉降輸出（示意）</div><div class="v" id="s-export">–</div><div class="u">mmol N m⁻² yr⁻¹</div></div>
+<div class="stat"><div class="k">狀態判讀</div><div class="v" id="s-regime" style="font-size:16px">–</div><div class="u">依 w 符號</div></div>
+</div>
+<h3>海岸剖面示意圖</h3>
+<canvas id="cv-section" width="720" height="300" aria-label="海岸湧升剖面示意圖"></canvas>
+<p class="note">剖面為示意圖：箭頭方向與大小依目前 M、w 即時繪製，非真實地形或流場。</p>
+</section>
+
+<section class="card" style="margin-top:14px" aria-label="時間序列">
+<h2>N–P–Z 年循環（第二年，首年為 spin-up）</h2>
+<canvas id="cv-series" width="720" height="340" aria-label="N P Z 時間序列圖"></canvas>
+<div class="legend">
+<span><span class="dot" style="background:#ffd166"></span>N 營養鹽</span>
+<span><span class="dot" style="background:#2fd4a7"></span>P 浮游植物</span>
+<span><span class="dot" style="background:#ff8fa3"></span>Z 浮游動物</span>
+<span>單位：mmol N m⁻³（示意值）</span>
+</div>
+<p class="note" id="bloom-note"></p>
+</section>
+</div>
+</div>
+
+<section class="card" style="margin-top:14px">
+<h2>模型方程（教學簡化）</h2>
+<div class="eq">f = 2Ω sinφ,   τy = ρa Cd Uy|Uy|,   M_off = −τy / (ρw f),   w = M_off / L
+μ = μmax · N/(N+KN) · I/(I+KI)          （營養鹽 × 光照限制，乘法形式）
+g = gmax · P/(P+KP) · Z                  （Holling II；或 P²/(P²+KP²) 為 Holling III）
+dN/dt = −μP + remin·(mP·P + mZ·Z + qZ·Z²) + (1−β)g + (max(w,0)/H + kmix)(Ndeep − N)
+dP/dt = μP − g − (mP + sink)P − |w|/H · P
+dZ/dt = βg − mZ·Z − qZ·Z² − |w|/H · Z</div>
+<p class="note">湧升（w &gt; 0）把深層營養鹽帶入混合層，同時以 |w|/H 的速率稀釋 P、Z；
+下沉（w &lt; 0）不供應營養鹽，僅把表層生物向下輸出。Z 的二次死亡項 q<sub>Z</sub>Z² 是常見的
+「closure」簡化，代表更高階掠食。積分採 RK4、時間步 0.05 天，共 2 年並顯示第二年。
+所有參數皆為示意值，未經任何海域校準。</p>
+</section>
+
+<footer>
+<strong>免責聲明：</strong>本網站為非營利教育用途的教學模型，參數與結果均為示意值，
+不代表任何真實海域的生態狀態，亦不可作為漁業、環境評估或航行決策依據。
+</footer>
+</div>
+
+<script>
+'use strict';
+var OMEGA = 7.2921e-5, RHO_A = 1.225, RHO_W = 1025, CD = 1.3e-3;
+
+var DEFAULTS = {
+  wind: -8, lat: 35, widthKm: 30, H: 30, Ndeep: 20,
+  mumax: 0.85, KN: 2, KI: 60, Ipeak: 220,
+  gmax: 0.8, KP: 1, beta: 0.7, holling: 2,
+  mP: 0.05, sink: 0.04, mZ: 0.05, qZ: 0.2,
+  reminFrac: 0.6, kmix: 0.003
+};
+
+function mergeParams(p) {
+  var out = {}, k;
+  for (k in DEFAULTS) out[k] = DEFAULTS[k];
+  if (p) for (k in p) out[k] = p[k];
+  return out;
+}
+function coriolis(latDeg) { return 2 * OMEGA * Math.sin(latDeg * Math.PI / 180); }
+function windStress(u) { return RHO_A * CD * u * Math.abs(u); }
+function effectiveLat(lat) { return Math.abs(lat) < 3 ? (lat < 0 ? -3 : 3) : lat; }
+/* Offshore Ekman transport (m^2/s), coast to the east / ocean to the west.
+   M_off = -tau_y/(rho_w f): equatorward wind drives offshore transport in
+   both hemispheres under this geometry. */
+function ekmanOffshore(wind, lat) {
+  return -windStress(wind) / (RHO_W * coriolis(effectiveLat(lat)));
+}
+function upwellingVelocity(p) { /* m/day, positive = upwelling */
+  p = mergeParams(p);
+  return ekmanOffshore(p.wind, p.lat) / (p.widthKm * 1000) * 86400;
+}
+function lightAt(day, p) {
+  p = mergeParams(p);
+  var hemi = p.lat < 0 ? -1 : 1;
+  var seasonal = 0.65 + 0.35 * Math.cos(2 * Math.PI * (day - 172) / 365) * hemi;
+  return p.Ipeak * Math.max(0.08, seasonal);
+}
+function growthRate(N, day, p) {
+  p = mergeParams(p);
+  var I = lightAt(day, p);
+  return p.mumax * (N / (N + p.KN)) * (I / (I + p.KI));
+}
+function grazing(P, Z, p) {
+  p = mergeParams(p);
+  var frac = p.holling === 3 ? (P * P) / (P * P + p.KP * p.KP) : P / (P + p.KP);
+  return p.gmax * frac * Z;
+}
+function derivs(state, day, p) {
+  p = mergeParams(p);
+  var N = state[0], P = state[1], Z = state[2];
+  var w = upwellingVelocity(p);
+  var mu = growthRate(N, day, p);
+  var g = grazing(P, Z, p);
+  var dil = Math.abs(w) / p.H;
+  var supply = Math.max(w, 0) / p.H + p.kmix;
+  var zLoss = p.mZ * Z + p.qZ * Z * Z;
+  var remin = p.reminFrac * (p.mP * P + zLoss) + (1 - p.beta) * g;
+  return [
+    -mu * P + remin + supply * (p.Ndeep - N),
+    mu * P - g - (p.mP + p.sink) * P - dil * P,
+    p.beta * g - zLoss - dil * Z
+  ];
+}
+function simulate(params, opts) {
+  var p = mergeParams(params);
+  opts = opts || {};
+  var years = opts.years || 2, dt = opts.dt || 0.05;
+  var s = (opts.init || [5, 0.5, 0.2]).slice();
+  var series = [], peakP = 0, peakDay = 0, sumP = 0, sumZ = 0, n = 0, exportSum = 0;
+  var totalDays = 365 * years, displayStart = 365 * (years - 1);
+  var nextRecord = displayStart;
+  for (var t = 0; t < totalDays - 1e-9; t += dt) {
+    var k1 = derivs(s, t, p);
+    var s2 = [s[0] + dt / 2 * k1[0], s[1] + dt / 2 * k1[1], s[2] + dt / 2 * k1[2]];
+    var k2 = derivs(s2, t + dt / 2, p);
+    var s3 = [s[0] + dt / 2 * k2[0], s[1] + dt / 2 * k2[1], s[2] + dt / 2 * k2[2]];
+    var k3 = derivs(s3, t + dt / 2, p);
+    var s4 = [s[0] + dt * k3[0], s[1] + dt * k3[1], s[2] + dt * k3[2]];
+    var k4 = derivs(s4, t + dt, p);
+    for (var i = 0; i < 3; i++) {
+      s[i] = Math.max(0, s[i] + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+    }
+    if (t + dt >= displayStart) {
+      sumP += s[1]; sumZ += s[2]; n++;
+      exportSum += p.sink * s[1] * p.H * dt;
+      if (s[1] > peakP) { peakP = s[1]; peakDay = (t + dt) % 365; }
+      if (t + dt >= nextRecord) {
+        series.push({ day: Math.round((t + dt) % 365), N: s[0], P: s[1], Z: s[2],
+                      light: lightAt(t + dt, p) });
+        nextRecord += 1;
+      }
+    }
+  }
+  return {
+    params: p, series: series, finalState: s.slice(),
+    f: coriolis(effectiveLat(p.lat)), tau: windStress(p.wind),
+    Moff: ekmanOffshore(p.wind, p.lat), w: upwellingVelocity(p),
+    peakP: peakP, peakDay: peakDay,
+    meanP: n ? sumP / n : 0, meanZ: n ? sumZ / n : 0,
+    exportPerYear: exportSum
+  };
+}
+
+window.__app = {
+  DEFAULTS: DEFAULTS, coriolis: coriolis, windStress: windStress,
+  ekmanOffshore: ekmanOffshore, upwellingVelocity: upwellingVelocity,
+  lightAt: lightAt, growthRate: growthRate, grazing: grazing,
+  derivs: derivs, simulate: simulate
+};
+
+/* ---------- UI ---------- */
+function $(id) { return document.getElementById(id); }
+var PRESETS = {
+  california: { wind: -8, lat: 35, width: 30, H: 30, Ndeep: 20, mumax: 0.85, gmax: 0.8, Ipeak: 220 },
+  peru:       { wind: 8,  lat: -20, width: 30, H: 30, Ndeep: 24, mumax: 0.85, gmax: 0.8, Ipeak: 240 },
+  weak:       { wind: -3, lat: 35, width: 40, H: 30, Ndeep: 20, mumax: 0.85, gmax: 0.8, Ipeak: 220 },
+  downwelling:{ wind: 8,  lat: 35, width: 30, H: 30, Ndeep: 20, mumax: 0.85, gmax: 0.8, Ipeak: 220 }
+};
+function readParams() {
+  return {
+    wind: parseFloat($('wind').value), lat: parseFloat($('lat').value),
+    widthKm: parseFloat($('width').value), H: parseFloat($('H').value),
+    Ndeep: parseFloat($('Ndeep').value), mumax: parseFloat($('mumax').value),
+    gmax: parseFloat($('gmax').value), Ipeak: parseFloat($('Ipeak').value),
+    holling: parseInt($('holling').value, 10)
+  };
+}
+function fmt(x, d) { return x.toFixed(d === undefined ? 2 : d); }
+function updateOutputs(p) {
+  $('o-wind').textContent = fmt(p.wind, 1) + ' m/s';
+  $('o-lat').textContent = fmt(p.lat, 0) + '°';
+  $('o-width').textContent = fmt(p.widthKm, 0) + ' km';
+  $('o-H').textContent = fmt(p.H, 0) + ' m';
+  $('o-Ndeep').textContent = fmt(p.Ndeep, 0) + ' mmol/m³';
+  $('o-mumax').textContent = fmt(p.mumax) + ' /day';
+  $('o-gmax').textContent = fmt(p.gmax) + ' /day';
+  $('o-Ipeak').textContent = fmt(p.Ipeak, 0);
+}
+function ctx2d(id) {
+  var cv = $(id);
+  if (!cv || !cv.getContext) return null;
+  try { return cv.getContext('2d'); } catch (e) { return null; }
+}
+function arrow(ctx, x1, y1, x2, y2, color, width) {
+  var ang = Math.atan2(y2 - y1, x2 - x1);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 3;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - 11 * Math.cos(ang - 0.42), y2 - 11 * Math.sin(ang - 0.42));
+  ctx.lineTo(x2 - 11 * Math.cos(ang + 0.42), y2 - 11 * Math.sin(ang + 0.42));
+  ctx.closePath(); ctx.fill();
+}
+function drawSection(res) {
+  var ctx = ctx2d('cv-section'); if (!ctx) return;
+  var W = 720, Hh = 300, coastX = 560, surfY = 62;
+  ctx.clearRect(0, 0, W, Hh);
+  var grad = ctx.createLinearGradient ? ctx.createLinearGradient(0, surfY, 0, Hh) : null;
+  if (grad && grad.addColorStop) {
+    grad.addColorStop(0, '#0e5a6e'); grad.addColorStop(1, '#04263b');
+    ctx.fillStyle = grad;
+  } else ctx.fillStyle = '#0a4256'; ctx.fillRect(0, surfY, coastX, Hh - surfY);
+  /* land */
+  ctx.fillStyle = '#8a6d3b';
+  ctx.beginPath(); ctx.moveTo(coastX, Hh); ctx.lineTo(coastX, 150);
+  ctx.lineTo(640, 66); ctx.lineTo(W, 66); ctx.lineTo(W, Hh); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e6f4ef'; ctx.font = '15px system-ui,sans-serif';
+  ctx.fillText('陸地', 655, 100); ctx.fillText('海洋', 30, 100);
+  ctx.fillText('混合層 H = ' + res.params.H + ' m', 30, surfY + 34);
+  /* mixed layer band */
+  var mlPx = Math.min(120, res.params.H * 1.6);
+  ctx.fillStyle = 'rgba(47,212,167,0.16)';
+  ctx.fillRect(0, surfY, coastX, mlPx);
+  ctx.strokeStyle = 'rgba(47,212,167,0.7)'; ctx.setLineDash([6, 5]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, surfY + mlPx); ctx.lineTo(coastX, surfY + mlPx); ctx.stroke();
+  ctx.setLineDash([]);
+  /* nutrient dots in deep water, density ~ Ndeep */
+  ctx.fillStyle = 'rgba(255,209,102,0.85)';
+  var seed = 42;
+  function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+  var dots = Math.round(res.params.Ndeep * 4);
+  for (var i = 0; i < dots; i++) {
+    ctx.beginPath();
+    ctx.arc(20 + rnd() * (coastX - 60), surfY + mlPx + 12 + rnd() * (Hh - surfY - mlPx - 24), 2.4, 0, 6.283);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffd166'; ctx.fillText('深層營養鹽', 30, Hh - 14);
+  /* Ekman surface arrow: offshore = to the left */
+  var mLen = Math.max(-170, Math.min(170, res.Moff * 90));
+  if (Math.abs(mLen) > 8) {
+    arrow(ctx, 430, surfY - 22, 430 - mLen, surfY - 22, '#2fd4a7', 4);
+  }
+  ctx.fillStyle = '#2fd4a7';
+  ctx.fillText('Ekman 輸送 M = ' + fmt(res.Moff) + ' m²/s', 300, surfY - 34);
+  /* vertical arrow near coast */
+  var wLen = Math.max(-90, Math.min(90, res.w * 22));
+  if (Math.abs(wLen) > 8) {
+    arrow(ctx, coastX - 46, 210, coastX - 46, 210 - wLen, '#ffd166', 4);
+  }
+  ctx.fillStyle = '#ffd166';
+  ctx.fillText('w = ' + fmt(res.w) + ' m/day', coastX - 150, 196 - Math.max(0, wLen));
+  /* wind label */
+  ctx.fillStyle = '#e6f4ef';
+  ctx.fillText('順岸風 Uy = ' + fmt(res.params.wind, 1) + ' m/s（' +
+    (res.params.wind < 0 ? '向南' : res.params.wind > 0 ? '向北' : '無風') + '，垂直紙面方向分量）', 30, 30);
+}
+function drawSeries(res) {
+  var ctx = ctx2d('cv-series'); if (!ctx) return;
+  var W = 720, Hh = 340, L = 52, R = 14, T = 16, B = 40;
+  ctx.clearRect(0, 0, W, Hh);
+  var maxY = 1;
+  res.series.forEach(function (d) { maxY = Math.max(maxY, d.N, d.P, d.Z); });
+  maxY *= 1.12;
+  function X(day) { return L + (W - L - R) * day / 365; }
+  function Y(v) { return T + (Hh - T - B) * (1 - v / maxY); }
+  ctx.strokeStyle = '#1c5a4d'; ctx.fillStyle = '#9fc6ba';
+  ctx.font = '12px system-ui,sans-serif'; ctx.lineWidth = 1;
+  for (var g = 0; g <= 4; g++) {
+    var v = maxY * g / 4, y = Y(v);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke();
+    ctx.fillText(fmt(v, 1), 8, y + 4);
+  }
+  var months = ['1月','3月','5月','7月','9月','11月'];
+  for (var m = 0; m < 6; m++) ctx.fillText(months[m], X(m * 61) - 10, Hh - 16);
+  function line(key, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    res.series.forEach(function (d, i) {
+      if (i === 0) ctx.moveTo(X(d.day), Y(d[key])); else ctx.lineTo(X(d.day), Y(d[key]));
+    });
+    ctx.stroke();
+  }
+  line('N', '#ffd166', 2.2); line('P', '#2fd4a7', 2.8); line('Z', '#ff8fa3', 2.2);
+  /* peak marker */
+  ctx.fillStyle = '#2fd4a7';
+  ctx.beginPath(); ctx.arc(X(res.peakDay), Y(res.peakP), 5, 0, 6.283); ctx.fill();
+  ctx.fillStyle = '#e6f4ef';
+  ctx.fillText('藻華峰值 第 ' + Math.round(res.peakDay) + ' 天', Math.min(X(res.peakDay) + 8, W - 150), Y(res.peakP) - 8);
+}
+function render() {
+  var p = readParams();
+  updateOutputs(p);
+  var res = simulate(p);
+  window.__app.lastResult = res;
+  $('s-f').textContent = fmt(res.f * 1e5);
+  $('s-tau').textContent = fmt(res.tau, 3);
+  $('s-M').textContent = fmt(res.Moff);
+  $('s-w').textContent = fmt(res.w);
+  $('s-peak').textContent = fmt(res.peakP, 1);
+  $('s-peakday').textContent = 'mmol N m⁻³，於第 ' + Math.round(res.peakDay) + ' 天';
+  $('s-meanP').textContent = fmt(res.meanP);
+  $('s-export').textContent = fmt(res.exportPerYear, 0);
+  $('s-regime').textContent = res.w > 0.2 ? '湧升' : res.w < -0.2 ? '下沉' : '近乎無湧升';
+  $('bloom-note').textContent =
+    '藻華時序：P 於第 ' + Math.round(res.peakDay) + ' 天達峰值 ' + fmt(res.peakP, 1) +
+    ' mmol N m⁻³，年平均 ' + fmt(res.meanP) + '。' +
+    (res.w > 0.2 ? '湧升持續供應營養鹽，支撐較高生產力（示意）。'
+      : res.w < -0.2 ? '下沉把表層水向下壓，營養鹽供應中斷，生產力低落（示意）。'
+      : '缺乏湧升供應，僅靠背景混合 kmix，生產力有限（示意）。');
+  drawSection(res); drawSeries(res);
+}
+['wind','lat','width','H','Ndeep','mumax','gmax','Ipeak','holling'].forEach(function (id) {
+  $(id).addEventListener('input', function () {
+    document.querySelectorAll('#presets button').forEach(function (b) { b.classList.remove('active'); });
+    render();
+  });
+});
+document.querySelectorAll('#presets button').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    var pr = PRESETS[btn.getAttribute('data-preset')];
+    if (!pr) return;
+    Object.keys(pr).forEach(function (k) { if ($(k)) $(k).value = pr[k]; });
+    document.querySelectorAll('#presets button').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    render();
+  });
+});
+render();
+</script>
+</body>
+</html>
